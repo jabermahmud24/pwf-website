@@ -252,7 +252,7 @@ def document(c, title, body, description=None, page_title_full=False):
     og_image = c.media(C.HOME["hero_image"])
     if not og_image.startswith("http"):
         og_image = SITE_URL + "/" + og_image.replace("../", "")
-    fonts = ("family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Hind+Siliguri:wght@400;500;600;700"
+    fonts = ("family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Tiro+Bangla:ital@0;1"
              "&family=Inter:wght@400;500;600;700&display=swap")
     return f'''<!doctype html>
 <html lang="{c.lang}" class="lang-{c.lang}">
