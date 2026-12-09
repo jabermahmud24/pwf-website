@@ -1,0 +1,75 @@
+# Builds the website, copies photos/PDFs from the old site into the repository,
+# and publishes it with GitHub Pages. Runs on every change to the main branch.
+name: Build and publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install image tools
+        run: pip install pillow
+
+      - name: Work out the site address
+        run: |
+          REPO="${GITHUB_REPOSITORY#*/}"
+          if [ -f docs/CNAME ] || [[ "$REPO" == *.github.io ]]; then
+            echo "PWF_BASE_PATH=/" >> "$GITHUB_ENV"
+          else
+            echo "PWF_BASE_PATH=/$REPO/" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build pages
+        run: python3 src/build.py
+
+      - name: Copy photos and PDFs from the old website
+        run: python3 src/fetch_media.py
+        continue-on-error: true
+
+      - name: Build pages again with the copied files
+        run: python3 src/build.py
+
+      - name: Save the copied files in the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs src/media_manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update built site and media"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
