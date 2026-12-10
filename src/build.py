@@ -164,9 +164,8 @@ def header(c):
 <div class="topbar">
   <div class="wrap topbar-in">
     <ul class="topbar-info">
-      <li><a href="tel:{phones[0]}">{icon("phone", 15)}<span>{c.num(phones[0])}</span></a></li>
-      <li class="hide-sm"><a href="mailto:{C.ORG["email"]}">{icon("mail", 15)}<span>{C.ORG["email"]}</span></a></li>
-      <li class="hide-sm">{icon("clock", 15)}<span>{e(c.t(C.ORG["hours_short"]))}</span></li>
+      <li class="tb-phones">{icon("phone", 15)}<span>{", ".join(f'<a href="tel:{p}">{c.num(p)}</a>' for p in phones)}</span></li>
+      <li><a href="mailto:{C.ORG["email"]}">{icon("mail", 15)}<span>{C.ORG["email"]}</span></a></li>
     </ul>
     <a class="lang-switch" href="{c.other_lang_href()}" hreflang="{other_lang}" lang="{other_lang}" data-lang="{other_lang}">{icon("globe", 15)}<span>{e(lang_label)}</span></a>
   </div>

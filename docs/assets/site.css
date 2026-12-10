@@ -451,3 +451,20 @@ html.lang-bn .slide-cap { font-size: 18px; }
 .slideshow.paused .ss-play .i-play { display: inline; }
 .slideshow.paused .ss-play .i-pause { display: none; }
 @media (prefers-reduced-motion: reduce) { .slides { scroll-behavior: auto; } }
+
+/* top bar: all phone numbers + email, wrapping onto two lines on small phones */
+.tb-phones a { display: inline; }
+.topbar-in { padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 640px) {
+  .topbar { font-size: 13.5px; }
+  .topbar-info { gap: 2px 14px; }
+  html.lang-bn .topbar { font-size: 14.5px; }
+}
+@media (max-width: 640px) {
+  .topbar-in { flex-wrap: wrap; row-gap: 4px; }
+  .topbar-info { display: contents; }
+  .topbar-info .tb-phones { flex: 1 0 100%; white-space: nowrap; }
+  .topbar-info li:not(.tb-phones) { flex: 1 1 auto; min-width: 0; }
+  .lang-switch { min-height: 30px; padding: 4px 12px; }
+}
+@media (max-width: 370px) { .topbar { font-size: 12.5px; } html.lang-bn .topbar { font-size: 13.5px; } }
