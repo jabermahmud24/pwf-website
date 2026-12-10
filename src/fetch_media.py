@@ -37,24 +37,49 @@ def download(old, new):
     return "ok"
 
 
-def make_thumb(new):
-    if Image is None or not new.startswith("media/img/"):
+SIZES = {
+    # kind: (max width, JPEG quality, square crop)
+    "thumbs": (720, 76, False),
+    "medium": (1100, 76, False),
+    "avatars": (240, 80, True),
+}
+
+
+def make_variant(new, kind):
+    """Save a smaller JPEG copy of a photo in docs/media/<kind>/ for faster pages."""
+    if Image is None or not new.startswith("media/img/") or new.lower().endswith(".ico"):
         return
     src = os.path.join(OUT, new)
-    base = os.path.splitext(os.path.basename(new))[0] + ".jpg"
-    dest = os.path.join(OUT, "media", "thumbs", base)
-    if os.path.exists(dest) or new.lower().endswith(".ico"):
+    if not os.path.exists(src):
         return
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    width, quality, square = SIZES[kind]
+    base = os.path.splitext(os.path.basename(new))[0] + ".jpg"
+    dest = os.path.join(OUT, "media", kind, base)
+    if os.path.exists(dest):
+        return
     try:
         with Image.open(src) as im:
             im = ImageOps.exif_transpose(im)
-            if im.width <= 720:
-                return
-            im.thumbnail((720, 720 * 4))
-            im.convert("RGB").save(dest, "JPEG", quality=78, optimize=True, progressive=True)
+            big_file = os.path.getsize(src) > 150_000
+            if not square and im.width <= width and not big_file:
+                return  # the original is already small enough
+            if im.mode in ("RGBA", "LA", "P"):
+                im = im.convert("RGBA")
+                bg = Image.new("RGB", im.size, (255, 255, 255))
+                bg.paste(im, mask=im.split()[-1])
+                im = bg
+            im = im.convert("RGB")
+            if square:
+                side = min(im.size)
+                left = (im.width - side) // 2
+                top = 0 if im.height > im.width else (im.height - side) // 2  # keep faces in portraits
+                im = im.crop((left, top, left + side, top + side)).resize((width, width), Image.LANCZOS)
+            elif im.width > width:
+                im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            im.save(dest, "JPEG", quality=quality, optimize=True, progressive=True)
     except Exception as exc:  # a broken image should not stop the build
-        print(f"  thumbnail failed for {new}: {exc}")
+        print(f"  could not make {kind} copy of {new}: {exc}")
 
 
 def main():
@@ -69,11 +94,19 @@ def main():
             res = download(old, new)
             ok += res == "ok"
             skip += res == "skip"
-            make_thumb(new)
         except Exception as exc:
             fail += 1
             print(f"  could not download {old}: {exc}")
     print(f"Downloaded {ok}, already had {skip}, failed {fail} (of {len(manifest)})")
+
+    variants_path = os.path.join(ROOT, "src", "media_variants.json")
+    if os.path.exists(variants_path):
+        with open(variants_path, encoding="utf-8") as f:
+            variants = json.load(f)
+        for kind, files in variants.items():
+            for new in files:
+                make_variant(new, kind)
+        print("Made smaller copies: " + ", ".join(f"{k} {len(v)}" for k, v in variants.items()))
 
 
 if __name__ == "__main__":

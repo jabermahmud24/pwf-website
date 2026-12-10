@@ -43,6 +43,7 @@ YEAR = datetime.date.today().year
 BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
 MANIFEST = {}  # old path -> new path under docs/
+VARIANTS = {}  # "thumbs"/"medium"/"avatars" -> set of new paths that need that size
 
 
 # ---------------------------------------------------------------------------
@@ -71,7 +72,7 @@ class Ctx:
         return f"{name}{('#' + anchor) if anchor else ''}"
 
     def other_lang_href(self):
-        name = "index.html" if self.slug == "index" else f"{self.slug}.html"
+        name = "index.html" if self.slug in ("index", "404") else f"{self.slug}.html"
         return f"bn/{name}" if self.lang == "en" else f"../{name}"
 
     def asset(self, path):
@@ -90,17 +91,30 @@ class Ctx:
             return self.root + new
         return OLD_SITE + quote(old)
 
-    def thumb(self, old):
-        """Smaller copy for grids when available."""
+    def _variant(self, old, kind):
+        """A smaller copy of a photo (made by fetch_media.py) if it exists, else the original."""
         full = self.media(old)
-        old_clean = old.lstrip("./").lstrip("/")
-        while old_clean.startswith("../"):
-            old_clean = old_clean[3:]
-        base = os.path.splitext(os.path.basename(old_clean).replace(" ", "-"))[0] + ".jpg"
-        tpath = f"media/thumbs/{base}"
-        if os.path.exists(os.path.join(OUT, tpath)):
-            return self.root + tpath
+        clean = old.lstrip("./").lstrip("/")
+        while clean.startswith("../"):
+            clean = clean[3:]
+        VARIANTS.setdefault(kind, set()).add(MANIFEST[clean])
+        base = os.path.splitext(os.path.basename(clean).replace(" ", "-"))[0] + ".jpg"
+        vpath = f"media/{kind}/{base}"
+        if os.path.exists(os.path.join(OUT, vpath)):
+            return self.root + vpath
         return full
+
+    def thumb(self, old):
+        """About 720px wide, for grids and cards."""
+        return self._variant(old, "thumbs")
+
+    def medium(self, old):
+        """About 1100px wide, for the slideshow and large pictures."""
+        return self._variant(old, "medium")
+
+    def avatar(self, old):
+        """Small square, for portraits."""
+        return self._variant(old, "avatars")
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +193,7 @@ def header(c):
     <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-nav">
       {icon("menu", 22, "i-open")}{icon("x", 22, "i-close")}<span>{e(c.t(C.UI["menu"]))}</span>
     </button>
-    <nav class="site-nav" id="site-nav" aria-label="Main">
+    <nav class="site-nav" id="site-nav" aria-label="{e(c.t(C.UI["main_menu"]))}">
       <ul class="nav-list">{nav_html(c)}</ul>
       <a class="btn btn-accent nav-donate" href="{c.page("donate")}">{icon("heart", 17)}{e(c.t(C.UI["donate"]))}</a>
     </nav>
@@ -235,7 +249,7 @@ def page_hero(c, title, intro, crumbs=None):
     return f'''
 <section class="page-hero">
   <div class="wrap">
-    <nav aria-label="Breadcrumb"><ol class="crumbs">{crumb_html}</ol></nav>
+    <nav aria-label="{e(c.t(C.UI["breadcrumb"]))}"><ol class="crumbs">{crumb_html}</ol></nav>
     <h1>{e(c.t(title))}</h1>
     {intro_html}
   </div>
@@ -340,7 +354,7 @@ def slideshow(c, slides):
     for i, (path, cap) in enumerate(slides):
         load = 'fetchpriority="high"' if i == 0 else 'loading="lazy"'
         items.append(f'''<li class="slide" id="slide-{i + 1}" aria-roledescription="{e(c.t(C.UI["slide"]))}" aria-label="{c.num(i + 1)} / {c.num(len(slides))}">
-<img src="{c.media(path)}" alt="{e(c.t(cap))}" width="1280" height="960" decoding="async" {load}>
+<img src="{c.medium(path)}" alt="{e(c.t(cap))}" width="1280" height="960" decoding="async" {load}>
 <p class="slide-cap">{e(c.t(cap))}</p></li>''')
     return f'''
 <section class="hero-img slideshow" aria-roledescription="carousel" aria-label="{e(c.t(C.UI["slideshow"]))}" data-autoplay="6000">
@@ -477,7 +491,7 @@ def p_about(c):
 <section class="section">
   <div class="wrap split split-media">
     <div class="prose">{prose(c, A["paragraphs"])}</div>
-    <figure class="media-fig"><img src="{c.media(A["image"])}" alt="{e(c.t(A["image_alt"]))}" loading="lazy"><figcaption>{e(c.t(A["image_alt"]))}</figcaption></figure>
+    <figure class="media-fig"><img src="{c.medium(A["image"])}" alt="{e(c.t(A["image_alt"]))}" loading="lazy"><figcaption>{e(c.t(A["image_alt"]))}</figcaption></figure>
   </div>
 </section>
 <section class="section tint">
@@ -516,7 +530,7 @@ def p_leadership(c):
         blocks += f'''
 <article class="message" id="{m["id"]}">
   <aside class="message-side">
-    <img src="{c.media(m["image"])}" alt="{e(c.t(m["image_alt"]))}" loading="lazy">
+    <img src="{c.thumb(m["image"])}" alt="{e(c.t(m["image_alt"]))}" loading="lazy">
     <p class="who"><strong>{e(c.t(m["name"]))}</strong><span>{e(c.t(m["role"]))}</span>
     <a href="mailto:{m["email"]}">{m["email"]}</a></p>
   </aside>
@@ -539,7 +553,7 @@ def person_cards(c, people, group):
                     f'<details class="bio"><summary>{e(c.t(C.GOVERNANCE["read_more"]))}</summary><p>{e(b)}</p></details>')
         out.append(f'''
 <article class="person">
-  <img src="{c.media(img)}" alt="{e(c.t(name))}" loading="lazy" decoding="async" width="120" height="120">
+  <img src="{c.avatar(img)}" alt="{e(c.t(name))}" loading="lazy" decoding="async" width="120" height="120">
   <div><h3>{e(c.t(name))}</h3><p class="role">{e(c.t(role))}</p>{bio_html}</div>
 </article>''')
     return f'<div class="people" id="{group}">{"".join(out)}</div>'
@@ -570,7 +584,7 @@ def p_team(c):
         phones = " ".join(f'<a href="tel:{n}">{c.num(n)}</a>' for n in p["phones"])
         cards += f'''
 <article class="staff">
-  <img src="{c.media(p["image"])}" alt="{e(c.t(p["name"]))}" loading="lazy" decoding="async" width="96" height="96">
+  <img src="{c.avatar(p["image"])}" alt="{e(c.t(p["name"]))}" loading="lazy" decoding="async" width="96" height="96">
   <div>
     <h3>{e(c.t(p["name"]))}</h3>
     <p class="role">{e(c.t(p["role"]))}</p>
@@ -588,7 +602,7 @@ def p_team(c):
 def p_legal(c):
     L = C.LEGAL
     certs = "".join(f'''<figure class="cert"><a href="{c.media(p)}" data-lightbox="legal" data-caption="{e(c.t(t))}">
-<img src="{c.media(p)}" alt="{e(c.t(t))}" loading="lazy"></a><figcaption>{e(c.t(t))}</figcaption></figure>''' for t, p in L["certificates"])
+<img src="{c.thumb(p)}" alt="{e(c.t(t))}" loading="lazy"></a><figcaption>{e(c.t(t))}</figcaption></figure>''' for t, p in L["certificates"])
     body = page_hero(c, L["title"], L["intro"], [(C.NAV[1]["label"], None)]) + f'''
 <section class="section"><div class="wrap certs">{certs}</div></section>
 {related(c, ["reports", "governance"])}{lightbox(c)}'''
@@ -610,7 +624,7 @@ def p_microfinance(c):
     {stats(c, M["stats"], "stats-4 stats-card")}
     <div class="split split-media mt">
       <div class="prose"><h2>{e(c.t(M["pwf_title"]))}</h2>{prose(c, M["pwf"])}</div>
-      <figure class="media-fig"><img src="{c.media(M["image"])}" alt="{e(c.t(M["image_alt"]))}" loading="lazy"><figcaption>{e(c.t(M["image_alt"]))}</figcaption></figure>
+      <figure class="media-fig"><img src="{c.medium(M["image"])}" alt="{e(c.t(M["image_alt"]))}" loading="lazy"><figcaption>{e(c.t(M["image_alt"]))}</figcaption></figure>
     </div>
   </div>
 </section>
@@ -743,7 +757,7 @@ def p_gallery(c):
 def p_careers(c):
     K = C.CAREERS
     imgs = "".join(f'''<figure class="cert"><a href="{c.media(p)}" data-lightbox="careers" data-caption="{e(c.t(t))}">
-<img src="{c.media(p)}" alt="{e(c.t(t))}" loading="lazy"></a><figcaption>{e(c.t(t))}</figcaption></figure>''' for t, p in K["images"])
+<img src="{c.thumb(p)}" alt="{e(c.t(t))}" loading="lazy"></a><figcaption>{e(c.t(t))}</figcaption></figure>''' for t, p in K["images"])
     body = page_hero(c, K["title"], K["intro"]) + f'''
 <section class="section">
   <div class="wrap narrow">
@@ -774,7 +788,7 @@ def p_contact(c):
       <p><a href="{c.page("team")}">{e(c.t(K["branches_text"]))}{icon("arrow", 14)}</a></p>
     </div>
     <div class="map-wrap">
-      <iframe title="Map: Kaitra, Laksam, Cumilla" src="{C.ORG["map_embed"]}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      <iframe title="{e(c.t(C.UI["map_title"]))}" src="{C.ORG["map_embed"]}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
     </div>
   </div>
 </section>'''
@@ -914,6 +928,9 @@ def main():
     # list of files to copy from the old site
     with open(os.path.join(ROOT, "src", "media_manifest.json"), "w", encoding="utf-8") as f:
         json.dump(dict(sorted(MANIFEST.items())), f, indent=1, ensure_ascii=False)
+
+    with open(os.path.join(ROOT, "src", "media_variants.json"), "w", encoding="utf-8") as f:
+        json.dump({k: sorted(v) for k, v in sorted(VARIANTS.items())}, f, indent=1, ensure_ascii=False)
 
     missing = [n for n in MANIFEST.values() if not os.path.exists(os.path.join(OUT, n))]
     print(f"Built {len(PAGES) * len(LANGS) + 1} pages into {OUT}")
