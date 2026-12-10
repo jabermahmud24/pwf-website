@@ -468,3 +468,16 @@ html.lang-bn .slide-cap { font-size: 18px; }
   .lang-switch { min-height: 30px; padding: 4px 12px; }
 }
 @media (max-width: 370px) { .topbar { font-size: 12.5px; } html.lang-bn .topbar { font-size: 13.5px; } }
+
+/* bigger tap areas for the top-bar phone numbers and email */
+.topbar-info a { padding: 6px 0; }
+.tb-phones a { padding: 6px 2px; }
+@media (max-width: 640px) { .topbar-info a, .tb-phones a { padding: 8px 2px; } }
+
+/* "reach" numbers: 6 across on wide screens, 3 on tablets, 2 on phones */
+.stats-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .stats-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .stats-6, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+  .stats-card { padding: 22px 20px; }
+}
