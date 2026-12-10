@@ -106,6 +106,10 @@ UI = {
                         "আপনি যে পাতাটি খুঁজছেন সেটি সরানো হতে পারে। মেনু ব্যবহার করুন অথবা হোম পাতায় ফিরে যান।"),
     "back_home": T("Back to home", "হোম পাতায় ফিরুন"),
     "lang_switch_label": T("বাংলা", "English"),
+    "slideshow": T("Photos from our work", "আমাদের কাজের ছবি"),
+    "slide": T("slide", "স্লাইড"),
+    "play": T("Play slideshow", "স্লাইডশো চালু করুন"),
+    "pause": T("Pause slideshow", "স্লাইডশো থামান"),
 }
 
 # ---------------------------------------------------------------------------
@@ -880,3 +884,14 @@ DONATE = {
     "other": T("Partner with us on a project, or volunteer your skills. Read our annual reports and audits to see how funds are used.",
                "কোনো প্রকল্পে আমাদের অংশীদার হোন অথবা আপনার দক্ষতা দিয়ে স্বেচ্ছাসেবা দিন। তহবিল কীভাবে ব্যবহৃত হয় তা জানতে আমাদের বার্ষিক প্রতিবেদন ও অডিট দেখুন।"),
 }
+
+# ---------------------------------------------------------------------------
+# Home page slideshow: the photos from the old website's slider, newest first.
+# Each slide is (photo, caption). To change the slideshow, edit this list.
+# ---------------------------------------------------------------------------
+HOME["slides"] = [
+    (p, album["title"])
+    for album in GALLERY["albums"]
+    for p in album["photos"]
+    if p.startswith(_S)
+]

@@ -107,3 +107,69 @@
     x0 = null;
   });
 })();
+
+/* Home page slideshow: swipe or scroll, Previous/Next, arrow keys, autoplay that pauses on hover, focus or the pause button */
+(function () {
+  "use strict";
+  var box = document.querySelector(".slideshow");
+  if (!box) return;
+  var track = box.querySelector(".slides");
+  var slides = track.children;
+  var now = box.querySelector(".ss-now");
+  var playBtn = box.querySelector(".ss-play");
+  var digits = document.documentElement.lang === "bn" ? "০১২৩৪৫৬৭৮৯" : null;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var delay = parseInt(box.getAttribute("data-autoplay"), 10) || 6000;
+  var timer = null, userPaused = reduce, hovering = false, target = 0;
+
+  function num(n) { var s = String(n); return digits ? s.replace(/\d/g, function (d) { return digits[d]; }) : s; }
+  function current() { return Math.round(track.scrollLeft / track.clientWidth); }
+  function go(i) {
+    var n = slides.length;
+    i = (i + n) % n;
+    target = i;
+    now.textContent = num(i + 1);
+    track.scrollTo({ left: i * track.clientWidth, behavior: reduce ? "auto" : "smooth" });
+  }
+  function update() { target = current(); now.textContent = num(target + 1); }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function start() {
+    stop();
+    if (userPaused || hovering || document.hidden) return;
+    timer = setInterval(function () { go(target + 1); }, delay);
+  }
+  function setPaused(p) {
+    userPaused = p;
+    box.classList.toggle("paused", p);
+    playBtn.setAttribute("aria-label", playBtn.getAttribute(p ? "data-label-play" : "data-label-pause"));
+    if (p) stop(); else start();
+  }
+
+  box.querySelector(".ss-prev").addEventListener("click", function () { go(target - 1); start(); });
+  box.querySelector(".ss-next").addEventListener("click", function () { go(target + 1); start(); });
+  playBtn.addEventListener("click", function () { setPaused(!userPaused); });
+  track.addEventListener("keydown", function (ev) {
+    if (ev.key === "ArrowLeft") { ev.preventDefault(); go(target - 1); }
+    if (ev.key === "ArrowRight") { ev.preventDefault(); go(target + 1); }
+  });
+  var t;
+  track.addEventListener("scroll", function () { clearTimeout(t); t = setTimeout(update, 80); }, { passive: true });
+  box.addEventListener("mouseenter", function () { hovering = true; stop(); });
+  box.addEventListener("mouseleave", function () { hovering = false; start(); });
+  box.addEventListener("focusin", function () { hovering = true; stop(); });
+  box.addEventListener("focusout", function () { hovering = false; start(); });
+  track.addEventListener("touchstart", function () { stop(); }, { passive: true });
+  track.addEventListener("touchend", function () { start(); }, { passive: true });
+  document.addEventListener("visibilitychange", start);
+  window.addEventListener("resize", function () { go(target); });
+
+  // Load the next photo early so it is ready when the slide moves
+  track.addEventListener("scroll", function () {
+    var nxt = slides[current() + 1];
+    var img = nxt && nxt.querySelector("img[loading='lazy']");
+    if (img) img.loading = "eager";
+  }, { passive: true });
+
+  if (reduce) box.classList.add("paused");
+  start();
+})();

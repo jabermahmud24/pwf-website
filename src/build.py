@@ -121,6 +121,8 @@ _ICON = {
     "left": '<path d="m15 18-6-6 6-6"/>',
     "right": '<path d="m9 18 6-6-6-6"/>',
     "heart": '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+    "pause": '<path d="M9 5v14M15 5v14"/>',
+    "play": '<path d="M7 4l13 8-13 8z"/>',
     "external": '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 }
 
@@ -334,6 +336,25 @@ def lightbox(c):
 # ---------------------------------------------------------------------------
 # pages
 # ---------------------------------------------------------------------------
+def slideshow(c, slides):
+    items = []
+    for i, (path, cap) in enumerate(slides):
+        load = 'fetchpriority="high"' if i == 0 else 'loading="lazy"'
+        items.append(f'''<li class="slide" id="slide-{i + 1}" aria-roledescription="{e(c.t(C.UI["slide"]))}" aria-label="{c.num(i + 1)} / {c.num(len(slides))}">
+<img src="{c.media(path)}" alt="{e(c.t(cap))}" width="1280" height="960" decoding="async" {load}>
+<p class="slide-cap">{e(c.t(cap))}</p></li>''')
+    return f'''
+<section class="hero-img slideshow" aria-roledescription="carousel" aria-label="{e(c.t(C.UI["slideshow"]))}" data-autoplay="6000">
+  <ul class="slides" tabindex="0">{"".join(items)}</ul>
+  <div class="ss-bar">
+    <button type="button" class="ss-btn ss-prev" aria-label="{e(c.t(C.UI["previous"]))}">{icon("left", 22)}</button>
+    <span class="ss-count" aria-live="polite"><span class="ss-now">{c.num(1)}</span> / {c.num(len(slides))}</span>
+    <button type="button" class="ss-btn ss-play" aria-label="{e(c.t(C.UI["pause"]))}" data-label-play="{e(c.t(C.UI["play"]))}" data-label-pause="{e(c.t(C.UI["pause"]))}">{icon("pause", 20, "i-pause")}{icon("play", 20, "i-play")}</button>
+    <button type="button" class="ss-btn ss-next" aria-label="{e(c.t(C.UI["next"]))}">{icon("right", 22)}</button>
+  </div>
+</section>'''
+
+
 def p_home(c):
     H = C.HOME
     impact = "".join(f'<div class="stat"><span class="stat-num">{e(c.t(n))}</span><span class="stat-label">{e(c.t(l))}</span></div>'
@@ -371,7 +392,7 @@ def p_home(c):
         <a class="btn btn-ghost-light" href="{c.page("donate")}">{e(c.t(H["cta_support"]))}</a>
       </div>
     </div>
-    <div class="hero-img"><img src="{c.media(H["hero_image"])}" alt="{e(c.t(H["hero_alt"]))}" width="1280" height="960" fetchpriority="high"></div>
+    {slideshow(c, H["slides"])}
   </div>
 </section>
 
